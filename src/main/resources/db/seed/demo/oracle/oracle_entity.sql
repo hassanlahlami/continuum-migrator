@@ -299,12 +299,9 @@ INSERT INTO ccm_control (tenant_id, control_code, enabled, params)
 SELECT HEXTORAW('11111111111111111111111111111111'), 'COMPTES-DORMANTS', 1, '{"dormancyMonths":12,"minAmount":10000,"excludeChannels":[],"largeOutflowAmount":100000}' FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM ccm_control WHERE tenant_id = HEXTORAW('11111111111111111111111111111111') AND control_code = 'COMPTES-DORMANTS');
 
+-- Aucune exception « à trier » écrite à la main : le moteur les produit à partir du CBS. Reste l'exemple « retenue ».
 INSERT INTO ccm_exception (id, tenant_id, control_code, org_unit_id, reference, title, criticality_code, criticality_label, fact, criterion, source_record, parameters_used, data_source)
-SELECT HEXTORAW('ce110000000000000000000000000001'), HEXTORAW('11111111111111111111111111111111'), 'COMPTES-DORMANTS', HEXTORAW('b1111111111111111111111111111111'), 'CCM-DORM-5', 'Mouvement sur compte dormant : 45000.00 MAD sur le compte A002000000003', 'HIGH', 'Élevée', 'Mouvement n°5 (D, 45000.00 MAD, canal BATCH) le 2026-09-05 sur le compte dormant A002000000003, validé par U004.', 'Tout mouvement sur un compte dormant doit être justifié (LCB-FT, pack CCM-3).', '{"movementId":5,"accountId":"A002000000003","amount":"45000.00","direction":"D","channel":"BATCH","operationDate":"2026-09-05","validatedBy":"U004","triggerReason":"DORMANT"}', '{"dormancyMonths":12,"minAmount":"10000","largeOutflowAmount":"100000"}', 'amplitude (JDBC, vues V_AUDIT_*)' FROM dual
- WHERE NOT EXISTS (SELECT 1 FROM ccm_exception WHERE id = HEXTORAW('ce110000000000000000000000000001'));
-
-INSERT INTO ccm_exception (id, tenant_id, control_code, org_unit_id, reference, title, criticality_code, criticality_label, fact, criterion, source_record, parameters_used, data_source)
-SELECT HEXTORAW('ce110000000000000000000000000002'), HEXTORAW('11111111111111111111111111111111'), 'SEUIL-HORAIRE', HEXTORAW('b1111111111111111111111111111111'), 'CCM-OOB-4', 'Écriture hors cadre (AMOUNT) : 2500000.00 MAD', 'HIGH', 'Élevée', 'Mouvement n°4 (2500000.00 MAD, canal GUICHET) le 2026-09-12 sur le compte A001000000002 — motif : AMOUNT.', 'Opération hors seuil de délégation ou hors heures ouvrées (pack CCM-2).', '{"movementId":4,"accountId":"A001000000002","amount":"2500000.00","direction":"D","channel":"GUICHET","operationDate":"2026-09-12","triggerReason":"AMOUNT"}', '{"thresholdAmount":"1000000","maxBackValueDays":2}', 'amplitude (JDBC, vues V_AUDIT_*)' FROM dual
+SELECT HEXTORAW('ce110000000000000000000000000002'), HEXTORAW('11111111111111111111111111111111'), 'SEUIL-HORAIRE', HEXTORAW('b1111111111111111111111111111111'), 'CCM-OOB-6', 'Écriture hors cadre (AMOUNT) : 2500000.00 MAD', 'HIGH', 'Élevée', 'Mouvement n°6 (2500000.00 MAD, canal GUICHET) le 2026-09-12 sur le compte A001000000002 — motif : AMOUNT.', 'Opération hors seuil de délégation ou hors heures ouvrées (pack CCM-2).', '{"movementId":6,"accountId":"A001000000002","amount":"2500000.00","direction":"D","channel":"GUICHET","operationDate":"2026-09-12","triggerReason":"AMOUNT"}', '{"thresholdAmount":"1000000","maxBackValueDays":2}', 'amplitude (JDBC, vues V_AUDIT_*)' FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM ccm_exception WHERE id = HEXTORAW('ce110000000000000000000000000002'));
 
 -- Politique de dépôt des preuves (ADR 0013) : défauts du pack, ⟨à valider⟩ (QUESTIONS.md).
@@ -326,7 +323,7 @@ SELECT HEXTORAW('e1110000000000000000000000000001'), HEXTORAW('11111111111111111
    AND NOT EXISTS (SELECT 1 FROM finding_evidence WHERE id = HEXTORAW('e1110000000000000000000000000001'));
 
 INSERT INTO ccm_run (id, tenant_id, control_code, status, trigger_type, started_at, finished_at, population_size, exceptions_count, data_source, parameters_used)
-SELECT HEXTORAW('cc110000000000000000000000000001'), HEXTORAW('11111111111111111111111111111111'), 'COMPTES-DORMANTS', 'SUCCEEDED', 'MANUAL', SYSTIMESTAMP - INTERVAL '1' HOUR, SYSTIMESTAMP - INTERVAL '59' MINUTE, 3, 1, 'amplitude (JDBC, vues V_AUDIT_*)', '{"dormancyMonths":12,"minAmount":"10000","largeOutflowAmount":"100000"}' FROM dual
+SELECT HEXTORAW('cc110000000000000000000000000001'), HEXTORAW('11111111111111111111111111111111'), 'COMPTES-DORMANTS', 'SUCCEEDED', 'MANUAL', SYSTIMESTAMP - INTERVAL '1' HOUR, SYSTIMESTAMP - INTERVAL '59' MINUTE, 3, 0, 'amplitude (JDBC, vues V_AUDIT_*)', '{"dormancyMonths":12,"minAmount":"10000","largeOutflowAmount":"100000"}' FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM ccm_run WHERE id = HEXTORAW('cc110000000000000000000000000001'));
 
 -- Couverture complète du cycle de triage CCM (D37, §5.3) : runs + exceptions dans TOUS les statuts, liées
@@ -351,7 +348,6 @@ INSERT INTO ccm_exception (id, tenant_id, control_code, org_unit_id, reference, 
 SELECT HEXTORAW('ce110000000000000000000000000005'), HEXTORAW('11111111111111111111111111111111'), 'SOD-VIREMENTS', HEXTORAW('b1111111111111111111111111111111'), 'CCM-SOD-U004', 'Habilitation active pour un utilisateur désactivé (U004)', 'MEDIUM', 'Moyenne', 'CONVERTED', 'Convertie en constat', 'Utilisateur U004 désactivé mais habilitation de validation des virements toujours active.', 'Revue périodique des habilitations (pack CCM-1).', '{"userId":"U004","enteredBy":null,"validatedBy":"U004"}', '{"makerFunction":"SAISIE_VIREMENT","checkerFunction":"VALIDATION_VIREMENT"}', 'amplitude (JDBC, vues V_AUDIT_*)', HEXTORAW('cc110000000000000000000000000003'), HEXTORAW('f1111111111111111111111111111101'), HEXTORAW('a1110000000000000000000000000002'), NULL, HEXTORAW('22222222222222222222222222222222'), SYSTIMESTAMP - INTERVAL '1' DAY FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM ccm_exception WHERE id = HEXTORAW('ce110000000000000000000000000005'));
 
-UPDATE ccm_exception SET run_id = HEXTORAW('cc110000000000000000000000000001') WHERE id = HEXTORAW('ce110000000000000000000000000001') AND run_id IS NULL;
 UPDATE ccm_exception SET run_id = HEXTORAW('cc110000000000000000000000000002'), mission_id = HEXTORAW('f1111111111111111111111111111101'), status_code = 'RETAINED', status_label = 'Retenue', triaged_by = HEXTORAW('22222222222222222222222222222222'), triaged_at = SYSTIMESTAMP - INTERVAL '2' HOUR
  WHERE id = HEXTORAW('ce110000000000000000000000000002') AND run_id IS NULL;
 
