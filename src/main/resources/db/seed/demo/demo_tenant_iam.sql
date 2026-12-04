@@ -209,25 +209,18 @@ INSERT INTO ccm_control (tenant_id, control_code, enabled, params) VALUES
 -- des constats). Statut NEW = non triées ; un auditeur les retient (→ constat candidat), les écarte ou
 -- les affecte. Elles portent leur chaîne de preuve (enregistrement source du CBS, paramètres d'exécution).
 -- Les deux constats source=CCM ci-dessus illustrent l'état APRÈS triage (exception retenue → constat).
+-- Aucune exception « à trier » écrite à la main : le moteur les produit à partir du CBS (une référence saisie ici
+-- masquerait la détection réelle du même mouvement). Reste l'exemple « retenue », sur un mouvement hors du CBS simulé.
 INSERT INTO ccm_exception (id, tenant_id, control_code, org_unit_id, reference, title,
                            criticality_code, criticality_label, fact, criterion,
                            source_record, parameters_used, data_source) VALUES
- ('ce110000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'COMPTES-DORMANTS',
-  'b1111111-1111-1111-1111-111111111111', 'CCM-DORM-5',
-  'Mouvement sur compte dormant : 45000.00 MAD sur le compte A002000000003',
-  'HIGH', 'Élevée',
-  'Mouvement n°5 (D, 45000.00 MAD, canal BATCH) le 2026-09-05 sur le compte dormant A002000000003, validé par U004.',
-  'Tout mouvement sur un compte dormant doit être justifié (LCB-FT, pack CCM-3).',
-  '{"movementId":5,"accountId":"A002000000003","amount":"45000.00","direction":"D","channel":"BATCH","operationDate":"2026-09-05","validatedBy":"U004","triggerReason":"DORMANT"}'::jsonb,
-  '{"dormancyMonths":12,"minAmount":"10000","largeOutflowAmount":"100000"}'::jsonb,
-  'amplitude (JDBC, vues V_AUDIT_*)'),
  ('ce110000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'SEUIL-HORAIRE',
-  'b1111111-1111-1111-1111-111111111111', 'CCM-OOB-4',
+  'b1111111-1111-1111-1111-111111111111', 'CCM-OOB-6',
   'Écriture hors cadre (AMOUNT) : 2500000.00 MAD',
   'HIGH', 'Élevée',
-  'Mouvement n°4 (2500000.00 MAD, canal GUICHET) le 2026-09-12 sur le compte A001000000002 — motif : AMOUNT.',
+  'Mouvement n°6 (2500000.00 MAD, canal GUICHET) le 2026-09-12 sur le compte A001000000002 — motif : AMOUNT.',
   'Opération hors seuil de délégation ou hors heures ouvrées (pack CCM-2).',
-  '{"movementId":4,"accountId":"A001000000002","amount":"2500000.00","direction":"D","channel":"GUICHET","operationDate":"2026-09-12","triggerReason":"AMOUNT"}'::jsonb,
+  '{"movementId":6,"accountId":"A001000000002","amount":"2500000.00","direction":"D","channel":"GUICHET","operationDate":"2026-09-12","triggerReason":"AMOUNT"}'::jsonb,
   '{"thresholdAmount":"1000000","maxBackValueDays":2}'::jsonb,
   'amplitude (JDBC, vues V_AUDIT_*)')
  ON CONFLICT (tenant_id, reference) DO NOTHING;
@@ -268,11 +261,11 @@ INSERT INTO finding_evidence (id, tenant_id, finding_id, file_name, content_type
  ON CONFLICT DO NOTHING;
 
 -- Run CCM de démonstration (§5, contrat app/ccm.yaml CcmRun) : un passage réussi du contrôle COMPTES-DORMANTS
--- ayant produit l'exception CCM-DORM-5. Sert au contrôle live de /ccm/runs/{runId}.
+-- sans détection. Sert au contrôle live de /ccm/runs/{runId}.
 INSERT INTO ccm_run (id, tenant_id, control_code, status, trigger_type, started_at, finished_at,
                      population_size, exceptions_count, data_source, parameters_used) VALUES
  ('cc110000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'COMPTES-DORMANTS',
-  'SUCCEEDED', 'MANUAL', now() - interval '1 hour', now() - interval '59 minutes', 3, 1,
+  'SUCCEEDED', 'MANUAL', now() - interval '1 hour', now() - interval '59 minutes', 3, 0,
   'amplitude (JDBC, vues V_AUDIT_*)',
   '{"dormancyMonths":12,"minAmount":"10000","largeOutflowAmount":"100000"}'::jsonb)
  ON CONFLICT (id) DO NOTHING;
@@ -322,9 +315,7 @@ INSERT INTO ccm_exception (id, tenant_id, control_code, org_unit_id, reference, 
   '22222222-2222-2222-2222-222222222222', now() - interval '1 day')
  ON CONFLICT (tenant_id, reference) DO NOTHING;
 
--- NEW : rattachée à son run ; RETAINED : rattachée au run et à la mission retenue, pas encore convertie.
-UPDATE ccm_exception SET run_id = 'cc110000-0000-0000-0000-000000000001'
- WHERE id = 'ce110000-0000-0000-0000-000000000001' AND run_id IS NULL;
+-- RETAINED : rattachée au run et à la mission retenue, pas encore convertie.
 UPDATE ccm_exception SET run_id = 'cc110000-0000-0000-0000-000000000002',
        mission_id = 'f1111111-1111-1111-1111-111111111101', status_code = 'RETAINED', status_label = 'Retenue',
        triaged_by = '22222222-2222-2222-2222-222222222222', triaged_at = now() - interval '2 hours'
